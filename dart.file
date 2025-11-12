@@ -1,0 +1,163 @@
+import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  runApp(const WorkoutSearchApp());
+}
+
+class WorkoutSearchApp extends StatelessWidget {
+  const WorkoutSearchApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: "Firestore Workout Search",
+      home: WorkoutSearchPage(),
+      debugShowCheckedModeBanner: false,
+    );
+  }
+}
+
+class WorkoutSearchPage extends StatefulWidget {
+  @override
+  _WorkoutSearchPageState createState() => _WorkoutSearchPageState();
+}
+
+class _WorkoutSearchPageState extends State<WorkoutSearchPage> {
+  final TextEditingController _workoutController = TextEditingController();
+
+  Map<String, dynamic>? resultData;
+  bool isLoading = false;
+
+  Future<void> searchWorkout() async {
+    String searchName = _workoutController.text.trim();
+
+    if (searchName.isEmpty) return;
+
+    setState(() {
+      isLoading = true;
+      resultData = null;
+    });
+
+    try {
+      QuerySnapshot snapshot = await FirebaseFirestore.instance
+          .collection('workouts_ex8')
+          .where('workout_name', isEqualTo: searchName)
+          .get();
+
+      if (snapshot.docs.isNotEmpty) {
+        setState(() {
+          resultData = snapshot.docs.first.data() as Map<String, dynamic>;
+        });
+      } else {
+        setState(() => resultData = null);
+      }
+    } catch (e) {
+      print("Error: $e");
+    }
+
+    setState(() => isLoading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xfff3f6fa),
+      appBar: AppBar(
+        title: const Text("🏋️‍♂️ Search Workout"),
+        backgroundColor: Colors.green,
+        centerTitle: true,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            // ✅ TextField
+            TextField(
+              controller: _workoutController,
+              decoration: InputDecoration(
+                labelText: "Enter Workout Name",
+                filled: true,
+                fillColor: Colors.white,
+                prefixIcon: const Icon(Icons.fitness_center),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // ✅ Search Button
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: searchWorkout,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.green,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text(
+                  "Search",
+                  style: TextStyle(fontSize: 16, color: Colors.white),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            // ✅ Loading Indicator
+            if (isLoading) const CircularProgressIndicator(),
+
+            // ✅ Result Card
+            if (!isLoading && resultData != null)
+              Card(
+                elevation: 6,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                color: Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text("✅ Workout Found",
+                          style: TextStyle(
+                              fontSize: 20, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 10),
+
+                      Text("🏋️‍♂️ Name: ${resultData!['workout_name']}",
+                          style: const TextStyle(fontSize: 16)),
+                      Text("👤 Coach: ${resultData!['coach']}",
+                          style: const TextStyle(fontSize: 16)),
+                      Text("⏱ Duration: ${resultData!['duration']} mins",
+                          style: const TextStyle(fontSize: 16)),
+                      Text("🔥 Calories: ${resultData!['calories']}",
+                          style: const TextStyle(fontSize: 16)),
+                    ],
+                  ),
+                ),
+              ),
+
+            // ✅ No Result
+            if (!isLoading && resultData == null)
+              const Text(
+                "No Result Found",
+                style: TextStyle(fontSize: 18, color: Colors.red),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
